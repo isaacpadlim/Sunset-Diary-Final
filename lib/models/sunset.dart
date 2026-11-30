@@ -7,6 +7,8 @@ class Sunset {
   final String date;
   final double latitude;
   final double longitude;
+  final bool favorite;
+  final int? rating;
 
   Sunset({
     this.id,
@@ -17,6 +19,8 @@ class Sunset {
     required this.date,
     required this.latitude,
     required this.longitude,
+    this.favorite = false,
+    this.rating,
   });
 
   Map<String, dynamic> toMap() {
@@ -28,12 +32,14 @@ class Sunset {
       'date': date,
       'latitude': latitude,
       'longitude': longitude,
+      'favorite': favorite ? 1 : 0,
+      'rating': rating,
     };
   }
 
   factory Sunset.fromMap(Map<String, dynamic> map) {
     return Sunset(
-      id: map['id'] as int,
+      id: map['id'] as int?,
       title: map['title'] as String,
       place: map['place'] as String,
       description: map['description'] as String,
@@ -41,6 +47,8 @@ class Sunset {
       date: map['date'] as String,
       latitude: (map['latitude'] as num).toDouble(),
       longitude: (map['longitude'] as num).toDouble(),
+      favorite: map['favorite'] == 1 || map['favorite'] == true,
+      rating: (map['rating'] as num?)?.toInt(),
     );
   }
 }

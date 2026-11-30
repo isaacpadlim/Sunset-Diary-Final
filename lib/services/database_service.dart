@@ -18,7 +18,7 @@ class DatabaseService {
 
     _database = await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE sunsets (
@@ -29,9 +29,19 @@ class DatabaseService {
             imagePath TEXT NOT NULL,
             date TEXT NOT NULL,
             latitude REAL NOT NULL,
-            longitude REAL NOT NULL
+            longitude REAL NOT NULL,
+            favorite INTEGER NOT NULL DEFAULT 0,
+            rating INTEGER
           )
         ''');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute(
+            'ALTER TABLE sunsets ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0',
+          );
+          await db.execute('ALTER TABLE sunsets ADD COLUMN rating INTEGER');
+        }
       },
     );
 
@@ -40,16 +50,13 @@ class DatabaseService {
 
   Future<Directory> _imagesDirectory() async {
     final documents = await getApplicationDocumentsDirectory();
-
     final directory = Directory(p.join(documents.path, 'sunset_images'));
-
     await directory.create(recursive: true);
     return directory;
   }
 
   String _newFilename(String imagePath) {
     final extension = p.extension(imagePath);
-
     return '${DateTime.now().microsecondsSinceEpoch}$extension';
   }
 
@@ -59,9 +66,7 @@ class DatabaseService {
     try {
       final directory = await _imagesDirectory();
       final filename = _newFilename(sunset.imagePath);
-
       savedPath = p.join(directory.path, filename);
-
       await File(sunset.imagePath).copy(savedPath);
 
       final savedSunset = Sunset(
@@ -72,15 +77,15 @@ class DatabaseService {
         date: sunset.date,
         latitude: sunset.latitude,
         longitude: sunset.longitude,
+        favorite: sunset.favorite,
+        rating: sunset.rating,
       );
 
       final db = await database;
-
       return await db.insert('sunsets', savedSunset.toMap());
     } catch (e) {
       if (savedPath != null) {
         final file = File(savedPath);
-
         if (await file.exists()) {
           try {
             await file.delete();
@@ -95,13 +100,11 @@ class DatabaseService {
     final db = await database;
     final directory = await _imagesDirectory();
     final maps = await db.query('sunsets', orderBy: 'date DESC, id DESC');
-
     final sunsets = <Sunset>[];
 
     for (final map in maps) {
       final sunset = Sunset.fromMap(map);
       final originalPath = sunset.imagePath;
-
       String displayPath = originalPath;
 
       if (originalPath.startsWith('sunset_images/')) {
@@ -112,7 +115,6 @@ class DatabaseService {
 
         if (await File(currentPath).exists()) {
           displayPath = currentPath;
-
           await db.update(
             'sunsets',
             {'imagePath': p.join('sunset_images', filename)},
@@ -132,6 +134,8 @@ class DatabaseService {
           date: sunset.date,
           latitude: sunset.latitude,
           longitude: sunset.longitude,
+          favorite: sunset.favorite,
+          rating: sunset.rating,
         ),
       );
     }
@@ -145,7 +149,6 @@ class DatabaseService {
 
     try {
       final db = await database;
-
       final records = await db.query(
         'sunsets',
         columns: ['imagePath'],
@@ -159,11 +162,8 @@ class DatabaseService {
 
       final directory = await _imagesDirectory();
       final filename = _newFilename(imagePath);
-
       newPath = p.join(directory.path, filename);
-
       await File(imagePath).copy(newPath);
-
       final relativePath = p.join('sunset_images', filename);
 
       final count = await db.update(
@@ -178,7 +178,6 @@ class DatabaseService {
       }
 
       updated = true;
-
       final oldPath = records.first['imagePath'] as String;
       final oldFile = File(p.join(directory.path, p.basename(oldPath)));
 
@@ -194,7 +193,6 @@ class DatabaseService {
     } catch (e) {
       if (!updated && newPath != null) {
         final file = File(newPath);
-
         if (await file.exists()) {
           try {
             await file.delete();
@@ -207,7 +205,6 @@ class DatabaseService {
 
   Future<void> deleteSunset(Sunset sunset) async {
     final db = await database;
-
     final deleted = await db.delete(
       'sunsets',
       where: 'id = ?',

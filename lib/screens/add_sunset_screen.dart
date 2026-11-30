@@ -6,6 +6,7 @@ import 'package:speech_to_text/speech_to_text.dart' as stt;
 import 'package:intl/intl.dart';
 import '../models/sunset.dart';
 import '../services/database_service.dart';
+import '../services/api_service.dart';
 
 class AddSunsetScreen extends StatefulWidget {
   const AddSunsetScreen({super.key});
@@ -28,6 +29,9 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
   bool _listening = false;
   bool _loadingLocation = false;
   bool _saving = false;
+  int _rating = 0;
+  bool _favorite = false;
+  bool _sendToServer = false;
 
   final DateTime _date = DateTime.now();
 
@@ -128,8 +132,8 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
       }
 
       final spanishLocale = spanishLocales.firstWhere(
-        (locale) =>
-            locale.localeId.toLowerCase().startsWith('es_mx') ||
+            (locale) =>
+        locale.localeId.toLowerCase().startsWith('es_mx') ||
             locale.localeId.toLowerCase().startsWith('es-mx'),
         orElse: () => spanishLocales.first,
       );
@@ -210,9 +214,7 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
   Future<void> _saveSunset() async {
     if (_saving) return;
 
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
 
     if (_image == null) {
       _showMessage('Selecciona una fotografía.');
@@ -226,29 +228,67 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
 
     setState(() => _saving = true);
 
+    final sunset = Sunset(
+      title: _titleController.text.trim(),
+      place: _placeController.text.trim(),
+      description: _descriptionController.text.trim(),
+      imagePath: _image!.path,
+      date: _date.toIso8601String(),
+      latitude: _position!.latitude,
+      longitude: _position!.longitude,
+      favorite: _favorite,
+      rating: _rating == 0 ? null : _rating,
+    );
+
     try {
-      final sunset = Sunset(
-        title: _titleController.text.trim(),
-        place: _placeController.text.trim(),
-        description: _descriptionController.text.trim(),
-        imagePath: _image!.path,
-        date: _date.toIso8601String(),
-        latitude: _position!.latitude,
-        longitude: _position!.longitude,
-      );
-
       await DatabaseService.instance.saveSunset(sunset);
-
-      if (!mounted) return;
-
-      Navigator.pop(context, true);
     } catch (e) {
-      _showMessage('No se pudo guardar el atardecer.');
-    } finally {
-      if (mounted) {
-        setState(() => _saving = false);
+      _showMessage('No se pudo guardar el atardecer en el iPhone.');
+      if (mounted) setState(() => _saving = false);
+      return;
+    }
+
+    String message = 'Atardecer guardado en el iPhone.';
+
+    if (_sendToServer) {
+      final api = ApiService();
+      try {
+        await api.saveSunset({
+          'title': sunset.title,
+          'place': sunset.place,
+          'description': sunset.description,
+          'date': sunset.date.substring(0, 19),
+          'latitude': sunset.latitude,
+          'longitude': sunset.longitude,
+          'favorite': sunset.favorite,
+          'rating': sunset.rating,
+        });
+        message = 'Atardecer guardado en el iPhone y en PostgreSQL.';
+      } catch (e) {
+        message = 'Guardado en el iPhone, pero no se pudo enviar al servidor. '
+            'No vuelvas a guardarlo para evitar duplicados.';
+      } finally {
+        api.dispose();
       }
     }
+
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Resultado del guardado'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Aceptar'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted) return;
+    Navigator.pop(context, true);
   }
 
   @override
@@ -298,22 +338,22 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
                   clipBehavior: Clip.antiAlias,
                   child: _image == null
                       ? const Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.wb_twilight,
-                              size: 65,
-                              color: Color(0xFFFFA45B),
-                            ),
-                            SizedBox(height: 12),
-                            Text('Agrega tu fotografía'),
-                          ],
-                        )
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.wb_twilight,
+                        size: 65,
+                        color: Color(0xFFFFA45B),
+                      ),
+                      SizedBox(height: 12),
+                      Text('Agrega tu fotografía'),
+                    ],
+                  )
                       : Image.file(
-                          File(_image!.path),
-                          fit: BoxFit.cover,
-                          width: double.infinity,
-                        ),
+                    File(_image!.path),
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                  ),
                 ),
 
                 const SizedBox(height: 16),
@@ -435,7 +475,7 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
                         _position == null
                             ? 'Ubicación aún no capturada'
                             : 'Latitud: ${_position!.latitude.toStringAsFixed(6)}\n'
-                                  'Longitud: ${_position!.longitude.toStringAsFixed(6)}',
+                            'Longitud: ${_position!.longitude.toStringAsFixed(6)}',
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 14),
@@ -443,12 +483,12 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
                         onPressed: _loadingLocation ? null : _getLocation,
                         icon: _loadingLocation
                             ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
                             : const Icon(Icons.my_location),
                         label: Text(
                           _loadingLocation
@@ -460,6 +500,58 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
                   ),
                 ),
 
+                const SizedBox(height: 25),
+
+                const Text(
+                  'Calificación del atardecer',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: List.generate(5, (index) {
+                    final star = index + 1;
+                    return IconButton(
+                      tooltip: '$star estrellas',
+                      onPressed: () {
+                        setState(() => _rating = _rating == star ? 0 : star);
+                      },
+                      icon: Icon(
+                        star <= _rating ? Icons.star : Icons.star_border,
+                        color: const Color(0xFFFFA45B),
+                        size: 32,
+                      ),
+                    );
+                  }),
+                ),
+                Text(
+                  _rating == 0 ? 'Sin calificación' : '$_rating de 5 estrellas',
+                  style: const TextStyle(color: Colors.white60),
+                ),
+                const SizedBox(height: 8),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Marcar como favorito'),
+                  secondary: const Icon(
+                    Icons.favorite_outline,
+                    color: Color(0xFFFFA45B),
+                  ),
+                  value: _favorite,
+                  onChanged: (value) => setState(() => _favorite = value),
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  title: const Text('Enviar también al servidor'),
+                  subtitle: const Text(
+                    'Comparte título, lugar, descripción, fecha y coordenadas. '
+                        'La fotografía permanece en el iPhone.',
+                  ),
+                  value: _sendToServer,
+                  onChanged: (value) => setState(
+                        () => _sendToServer = value ?? false,
+                  ),
+                ),
+
                 const SizedBox(height: 30),
 
                 SizedBox(
@@ -468,10 +560,10 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
                     onPressed: _saving ? null : _saveSunset,
                     icon: _saving
                         ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                         : const Icon(Icons.save_outlined),
                     label: Text(_saving ? 'Guardando...' : 'Guardar atardecer'),
                     style: ElevatedButton.styleFrom(
