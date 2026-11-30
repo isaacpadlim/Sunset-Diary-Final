@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:local_auth/local_auth.dart';
+import '../services/biometric_service.dart';
 import 'home_screen.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -10,8 +10,7 @@ class AuthScreen extends StatefulWidget {
 }
 
 class _AuthScreenState extends State<AuthScreen> with WidgetsBindingObserver {
-  final LocalAuthentication _auth = LocalAuthentication();
-
+  final BiometricService _auth = LocalBiometricService();
   bool _authenticated = false;
   bool _loading = false;
   bool _wasBackgrounded = false;
@@ -66,7 +65,7 @@ class _AuthScreenState extends State<AuthScreen> with WidgetsBindingObserver {
     });
 
     try {
-      final supported = await _auth.isDeviceSupported();
+      final supported = await _auth.isSupported();
 
       if (!supported) {
         if (mounted) {
@@ -77,11 +76,7 @@ class _AuthScreenState extends State<AuthScreen> with WidgetsBindingObserver {
         return;
       }
 
-      final authenticated = await _auth.authenticate(
-        localizedReason: 'Desbloquea tus recuerdos de Sunset Diary',
-        biometricOnly: false,
-        persistAcrossBackgrounding: true,
-      );
+      final authenticated = await _auth.authenticate();
 
       if (!mounted) return;
 
@@ -91,15 +86,10 @@ class _AuthScreenState extends State<AuthScreen> with WidgetsBindingObserver {
             ? 'Acceso autorizado'
             : 'Autenticación cancelada. Intenta nuevamente.';
       });
-    } on LocalAuthException catch (e) {
+    } on BiometricCanceledException {
       if (mounted) {
         setState(() {
-          if (e.code == LocalAuthExceptionCode.userCanceled ||
-              e.code == LocalAuthExceptionCode.systemCanceled) {
-            _message = 'Autenticación cancelada. Intenta nuevamente.';
-          } else {
-            _message = 'No se pudo verificar tu identidad.';
-          }
+          _message = 'Autenticación cancelada. Intenta nuevamente.';
         });
       }
     } catch (e) {
