@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/sunset.dart';
 import '../services/database_service.dart';
+import 'edit_sunset_screen.dart';
 
 class DetailScreen extends StatefulWidget {
   final Sunset sunset;
@@ -17,13 +18,15 @@ class DetailScreen extends StatefulWidget {
 
 class _DetailScreenState extends State<DetailScreen> {
   late String _imagePath;
+  late Sunset _sunset;
   bool _loading = false;
   bool _changed = false;
 
   @override
   void initState() {
     super.initState();
-    _imagePath = widget.sunset.imagePath;
+    _sunset = widget.sunset;
+    _imagePath = _sunset.imagePath;
   }
 
   void _showMessage(String message) {
@@ -47,7 +50,7 @@ class _DetailScreenState extends State<DetailScreen> {
       setState(() => _loading = true);
 
       final savedPath = await DatabaseService.instance.updateSunsetImage(
-        widget.sunset.id!,
+        _sunset.id!,
         image.path,
       );
 
@@ -55,6 +58,18 @@ class _DetailScreenState extends State<DetailScreen> {
 
       setState(() {
         _imagePath = savedPath;
+        _sunset = Sunset(
+          id: _sunset.id,
+          title: _sunset.title,
+          place: _sunset.place,
+          description: _sunset.description,
+          imagePath: savedPath,
+          date: _sunset.date,
+          latitude: _sunset.latitude,
+          longitude: _sunset.longitude,
+          favorite: _sunset.favorite,
+          rating: _sunset.rating,
+        );
         _changed = true;
       });
 
@@ -66,6 +81,23 @@ class _DetailScreenState extends State<DetailScreen> {
         setState(() => _loading = false);
       }
     }
+  }
+
+  Future<void> _editSunset() async {
+    final updated = await Navigator.push<Sunset>(
+      context,
+      MaterialPageRoute(
+        builder: (context) => EditSunsetScreen(sunset: _sunset),
+      ),
+    );
+
+    if (updated == null || !mounted) return;
+
+    setState(() {
+      _sunset = updated;
+      _changed = true;
+    });
+    _showMessage('Recuerdo actualizado correctamente en el iPhone.');
   }
 
   Future<void> _deleteSunset() async {
@@ -97,7 +129,7 @@ class _DetailScreenState extends State<DetailScreen> {
     setState(() => _loading = true);
 
     try {
-      await DatabaseService.instance.deleteSunset(widget.sunset);
+      await DatabaseService.instance.deleteSunset(_sunset);
 
       if (!mounted) return;
 
@@ -113,8 +145,8 @@ class _DetailScreenState extends State<DetailScreen> {
 
   Future<void> _openMap() async {
     try {
-      final latitude = widget.sunset.latitude;
-      final longitude = widget.sunset.longitude;
+      final latitude = _sunset.latitude;
+      final longitude = _sunset.longitude;
 
       final url = Uri.parse(
         'https://www.google.com/maps/search/?api=1&query=$latitude,$longitude',
@@ -134,9 +166,9 @@ class _DetailScreenState extends State<DetailScreen> {
     try {
       return DateFormat(
         'dd/MM/yyyy - HH:mm',
-      ).format(DateTime.parse(widget.sunset.date));
+      ).format(DateTime.parse(_sunset.date));
     } catch (e) {
-      return widget.sunset.date;
+      return _sunset.date;
     }
   }
 
@@ -166,26 +198,26 @@ class _DetailScreenState extends State<DetailScreen> {
                 ClipRRect(
                   borderRadius: BorderRadius.circular(20),
                   child: Hero(
-                    tag: 'sunset_${widget.sunset.id}',
+                    tag: 'sunset_${_sunset.id}',
                     flightShuttleBuilder:
                         (
-                          flightContext,
-                          animation,
-                          flightDirection,
-                          fromHeroContext,
-                          toHeroContext,
+                        flightContext,
+                        animation,
+                        flightDirection,
+                        fromHeroContext,
+                        toHeroContext,
                         ) {
-                          return Container(
-                            color: const Color(0xFF222C3C),
-                            child: Center(
-                              child: Icon(
-                                Icons.landscape_outlined,
-                                color: Colors.white54,
-                                size: 55,
-                              ),
-                            ),
-                          );
-                        },
+                      return Container(
+                        color: const Color(0xFF222C3C),
+                        child: Center(
+                          child: Icon(
+                            Icons.landscape_outlined,
+                            color: Colors.white54,
+                            size: 55,
+                          ),
+                        ),
+                      );
+                    },
                     child: Image.file(
                       File(_imagePath),
                       key: ValueKey(_imagePath),
@@ -218,7 +250,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 ),
                 const SizedBox(height: 20),
                 Text(
-                  widget.sunset.title,
+                  _sunset.title,
                   style: const TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
@@ -231,7 +263,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        widget.sunset.place,
+                        _sunset.place,
                         style: const TextStyle(fontSize: 17),
                       ),
                     ),
@@ -248,6 +280,25 @@ class _DetailScreenState extends State<DetailScreen> {
                     Text(_formatDate()),
                   ],
                 ),
+                const SizedBox(height: 16),
+                if (_sunset.rating != null)
+                  Row(
+                    children: [
+                      const Icon(Icons.star, color: Color(0xFFFFA45B)),
+                      const SizedBox(width: 10),
+                      Text('Calificación: ${_sunset.rating}/5'),
+                    ],
+                  ),
+                if (_sunset.favorite) ...[
+                  const SizedBox(height: 12),
+                  const Row(
+                    children: [
+                      Icon(Icons.favorite, color: Color(0xFFFFA45B)),
+                      SizedBox(width: 10),
+                      Text('Favorito'),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 30),
                 const Text(
                   'Mi historia',
@@ -262,9 +313,9 @@ class _DetailScreenState extends State<DetailScreen> {
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Text(
-                    widget.sunset.description.isEmpty
+                    _sunset.description.isEmpty
                         ? 'No agregaste una descripción.'
-                        : widget.sunset.description,
+                        : _sunset.description,
                     style: const TextStyle(fontSize: 16, height: 1.5),
                   ),
                 ),
@@ -290,10 +341,10 @@ class _DetailScreenState extends State<DetailScreen> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Latitud: ${widget.sunset.latitude.toStringAsFixed(6)}',
+                        'Latitud: ${_sunset.latitude.toStringAsFixed(6)}',
                       ),
                       Text(
-                        'Longitud: ${widget.sunset.longitude.toStringAsFixed(6)}',
+                        'Longitud: ${_sunset.longitude.toStringAsFixed(6)}',
                       ),
                       const SizedBox(height: 20),
                       SizedBox(
@@ -313,6 +364,20 @@ class _DetailScreenState extends State<DetailScreen> {
                   ),
                 ),
                 const SizedBox(height: 30),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: _loading ? null : _editSunset,
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Editar recuerdo'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFFFA45B),
+                      foregroundColor: const Color(0xFF101827),
+                      padding: const EdgeInsets.all(16),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(

@@ -143,6 +143,30 @@ class DatabaseService {
     return sunsets;
   }
 
+  Future<void> updateSunset(Sunset sunset) async {
+    if (sunset.id == null) {
+      throw Exception('El recuerdo no tiene identificador.');
+    }
+
+    final db = await database;
+    final count = await db.update(
+      'sunsets',
+      {
+        'title': sunset.title,
+        'place': sunset.place,
+        'description': sunset.description,
+        'favorite': sunset.favorite ? 1 : 0,
+        'rating': sunset.rating,
+      },
+      where: 'id = ?',
+      whereArgs: [sunset.id],
+    );
+
+    if (count != 1) {
+      throw Exception('No se pudo actualizar el recuerdo.');
+    }
+  }
+
   Future<String> updateSunsetImage(int id, String imagePath) async {
     String? newPath;
     bool updated = false;
