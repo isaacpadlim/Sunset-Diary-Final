@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/sunset.dart';
 import '../services/database_service.dart';
+import 'server_sunsets_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -217,6 +218,24 @@ class _HomeScreenState extends State<HomeScreen> {
                   backgroundColor: Colors.white24,
                   child: Icon(Icons.wb_twilight, color: Colors.white, size: 32),
                 ),
+              ),
+
+              ListTile(
+                leading: const Icon(
+                  Icons.cloud_outlined,
+                  color: Color(0xFFFFA45B),
+                ),
+                title: const Text('Recuerdos del servidor'),
+                onTap: () {
+                  Navigator.pop(context);
+
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const ServerSunsetsScreen(),
+                    ),
+                  );
+                },
               ),
               ListTile(
                 leading: const Icon(Icons.photo_library_outlined),
