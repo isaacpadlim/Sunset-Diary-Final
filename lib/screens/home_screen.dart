@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../models/sunset.dart';
 import '../services/database_service.dart';
+import '../services/export_service.dart';
 import 'server_sunsets_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -23,6 +24,20 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _loadSunsets() {
     _sunsets = DatabaseService.instance.getSunsets();
+  }
+
+  Future<void> _exportSunsets() async {
+    try {
+      await ExportService.exportSunsets();
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo exportar los recuerdos.'),
+        ),
+      );
+    }
   }
 
   Future<void> _newSunset() async {
@@ -250,6 +265,19 @@ class _HomeScreenState extends State<HomeScreen> {
                   _newSunset();
                 },
               ),
+
+              ListTile(
+                leading: const Icon(
+                  Icons.file_download_outlined,
+                  color: Color(0xFFFFA45B),
+                ),
+                title: const Text('Exportar mis recuerdos'),
+                onTap: () {
+                  Navigator.pop(context);
+                  _exportSunsets();
+                },
+              ),
+
               const Divider(),
               const ListTile(
                 leading: Icon(Icons.info_outline),
