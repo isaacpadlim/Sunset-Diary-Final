@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
+import '../services/image_service.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/sunset.dart';
@@ -18,6 +18,7 @@ class DetailScreen extends StatefulWidget {
 
 class _DetailScreenState extends State<DetailScreen> {
   late String _imagePath;
+  final ImageService _imageService = DeviceImageService();
   late Sunset _sunset;
   bool _loading = false;
   bool _changed = false;
@@ -39,19 +40,15 @@ class _DetailScreenState extends State<DetailScreen> {
 
   Future<void> _replaceImage() async {
     try {
-      final image = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        imageQuality: 85,
-        maxWidth: 1600,
-      );
+      final imagePath = await _imageService.selectImage(ImageOrigin.gallery);
 
-      if (image == null || !mounted) return;
+      if (imagePath == null || !mounted) return;
 
       setState(() => _loading = true);
 
       final savedPath = await DatabaseService.instance.updateSunsetImage(
-        _sunset.id!,
-        image.path,
+        widget.sunset.id!,
+        imagePath,
       );
 
       if (!mounted) return;
