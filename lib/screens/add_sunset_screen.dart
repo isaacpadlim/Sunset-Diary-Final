@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:speech_to_text/speech_to_text.dart' as stt;
+import '../services/speech_service.dart';
 import '../models/sunset.dart';
 import '../services/database_service.dart';
 import '../services/api_service.dart';
@@ -22,7 +22,7 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
   final _descriptionController = TextEditingController();
 
   final ImageService _imageService = DeviceImageService();
-  final stt.SpeechToText _speech = stt.SpeechToText();
+  final SpeechService _speech = DeviceSpeechService();
 
   String? _imagePath;
   bool _listening = false;
@@ -83,23 +83,26 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
     }
   }
 
+
   Future<void> _startDictation() async {
     try {
       if (_listening) {
         await _speech.stop();
+
         if (mounted) {
           setState(() => _listening = false);
         }
+
         return;
       }
 
       final available = await _speech.initialize(
-        onStatus: (status) {
-          if (mounted && (status == 'done' || status == 'notListening')) {
+        onDone: () {
+          if (mounted) {
             setState(() => _listening = false);
           }
         },
-        onError: (error) {
+        onError: () {
           if (mounted) {
             setState(() => _listening = false);
             _showMessage('No se pudo completar el dictado.');
@@ -115,41 +118,26 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
       }
 
       final previousText = _descriptionController.text.trim();
-      final locales = await _speech.locales();
 
-      final spanishLocales = locales
-          .where((locale) => locale.localeId.toLowerCase().startsWith('es'))
-          .toList();
-
-      if (spanishLocales.isEmpty) {
-        _showMessage('No hay reconocimiento en español disponible.');
-        return;
-      }
-
-      final spanishLocale = spanishLocales.firstWhere(
-            (locale) =>
-        locale.localeId.toLowerCase().startsWith('es_mx') ||
-            locale.localeId.toLowerCase().startsWith('es-mx'),
-        orElse: () => spanishLocales.first,
-      );
-
-      await _speech.listen(
-        onResult: (result) {
+      final started = await _speech.start(
+        onText: (newText) {
           if (!mounted) return;
 
-          final newText = result.recognizedWords;
           final separator = previousText.isEmpty ? '' : ' ';
 
-          _descriptionController.text = '$previousText$separator$newText';
+          _descriptionController.text =
+          '$previousText$separator$newText';
 
           _descriptionController.selection = TextSelection.collapsed(
             offset: _descriptionController.text.length,
           );
         },
-        listenOptions: stt.SpeechListenOptions(
-          localeId: spanishLocale.localeId,
-        ),
       );
+
+      if (!started) {
+        _showMessage('No hay reconocimiento en español disponible.');
+        return;
+      }
 
       if (mounted) {
         setState(() => _listening = _speech.isListening);
