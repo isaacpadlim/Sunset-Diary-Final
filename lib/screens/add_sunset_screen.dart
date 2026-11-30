@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
-import 'package:intl/intl.dart';
 import '../models/sunset.dart';
 import '../services/database_service.dart';
 import '../services/api_service.dart';
+import '../widgets/location_date_fields.dart';
 
 class AddSunsetScreen extends StatefulWidget {
   const AddSunsetScreen({super.key});
@@ -25,15 +25,14 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
   final stt.SpeechToText _speech = stt.SpeechToText();
 
   XFile? _image;
-  Position? _position;
   bool _listening = false;
-  bool _loadingLocation = false;
   bool _saving = false;
   int _rating = 0;
   bool _favorite = false;
   bool _sendToServer = false;
 
-  final DateTime _date = DateTime.now();
+  final _locationKey = GlobalKey<LocationDateFieldsState>();
+  final DateTime _initialDate = DateTime.now();
 
   void _showMessage(String message) {
     if (!mounted) return;
@@ -164,53 +163,6 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
     }
   }
 
-  Future<void> _getLocation() async {
-    setState(() => _loadingLocation = true);
-
-    try {
-      final enabled = await Geolocator.isLocationServiceEnabled();
-
-      if (!enabled) {
-        await _showPermissionDialog(
-          'Activa los servicios de ubicación para registrar dónde viste el atardecer.',
-        );
-        return;
-      }
-
-      var permission = await Geolocator.checkPermission();
-
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        await _showPermissionDialog(
-          'Permite el acceso a tu ubicación desde los ajustes del iPhone.',
-        );
-        return;
-      }
-
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 20),
-        ),
-      );
-
-      if (mounted) {
-        setState(() => _position = position);
-        _showMessage('Ubicación obtenida correctamente.');
-      }
-    } catch (e) {
-      _showMessage('No se pudo obtener la ubicación.');
-    } finally {
-      if (mounted) {
-        setState(() => _loadingLocation = false);
-      }
-    }
-  }
-
   Future<void> _saveSunset() async {
     if (_saving) return;
 
@@ -221,8 +173,9 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
       return;
     }
 
-    if (_position == null) {
-      _showMessage('Captura tu ubicación GPS.');
+    final location = _locationKey.currentState?.coordinates;
+    if (location == null) {
+      _showMessage('Captura el GPS o ingresa coordenadas válidas.');
       return;
     }
 
@@ -233,9 +186,9 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
       place: _placeController.text.trim(),
       description: _descriptionController.text.trim(),
       imagePath: _image!.path,
-      date: _date.toIso8601String(),
-      latitude: _position!.latitude,
-      longitude: _position!.longitude,
+      date: _locationKey.currentState!.selectedDate.toIso8601String(),
+      latitude: location.latitude,
+      longitude: location.longitude,
       favorite: _favorite,
       rating: _rating == 0 ? null : _rating,
     );
@@ -414,17 +367,6 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
                 const SizedBox(height: 16),
 
                 TextFormField(
-                  initialValue: DateFormat('dd/MM/yyyy - HH:mm').format(_date),
-                  readOnly: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Fecha y hora del registro',
-                    prefixIcon: Icon(Icons.calendar_today_outlined),
-                  ),
-                ),
-
-                const SizedBox(height: 16),
-
-                TextFormField(
                   controller: _descriptionController,
                   maxLines: 4,
                   decoration: const InputDecoration(
@@ -449,55 +391,9 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
 
                 const SizedBox(height: 25),
 
-                const Text(
-                  'Ubicación del atardecer',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-
-                const SizedBox(height: 12),
-
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF222C3C),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Column(
-                    children: [
-                      const Icon(
-                        Icons.location_on_outlined,
-                        size: 38,
-                        color: Color(0xFFFFA45B),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _position == null
-                            ? 'Ubicación aún no capturada'
-                            : 'Latitud: ${_position!.latitude.toStringAsFixed(6)}\n'
-                            'Longitud: ${_position!.longitude.toStringAsFixed(6)}',
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 14),
-                      OutlinedButton.icon(
-                        onPressed: _loadingLocation ? null : _getLocation,
-                        icon: _loadingLocation
-                            ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                          ),
-                        )
-                            : const Icon(Icons.my_location),
-                        label: Text(
-                          _loadingLocation
-                              ? 'Obteniendo ubicación'
-                              : 'Capturar ubicación GPS',
-                        ),
-                      ),
-                    ],
-                  ),
+                LocationDateFields(
+                  key: _locationKey,
+                  initialDate: _initialDate,
                 ),
 
                 const SizedBox(height: 25),

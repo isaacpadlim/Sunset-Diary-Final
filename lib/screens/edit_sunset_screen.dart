@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/sunset.dart';
 import '../services/database_service.dart';
+import '../widgets/location_date_fields.dart';
 
 class EditSunsetScreen extends StatefulWidget {
   final Sunset sunset;
@@ -19,6 +20,7 @@ class _EditSunsetScreenState extends State<EditSunsetScreen> {
   late bool _favorite;
   late int _rating;
   bool _saving = false;
+  final _locationKey = GlobalKey<LocationDateFieldsState>();
 
   @override
   void initState() {
@@ -35,6 +37,14 @@ class _EditSunsetScreenState extends State<EditSunsetScreen> {
   Future<void> _saveChanges() async {
     if (_saving || !_formKey.currentState!.validate()) return;
 
+    final location = _locationKey.currentState?.coordinates;
+    if (location == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Captura el GPS o ingresa coordenadas válidas.')),
+      );
+      return;
+    }
+
     setState(() => _saving = true);
 
     final updated = Sunset(
@@ -43,9 +53,9 @@ class _EditSunsetScreenState extends State<EditSunsetScreen> {
       place: _placeController.text.trim(),
       description: _descriptionController.text.trim(),
       imagePath: widget.sunset.imagePath,
-      date: widget.sunset.date,
-      latitude: widget.sunset.latitude,
-      longitude: widget.sunset.longitude,
+      date: _locationKey.currentState!.selectedDate.toIso8601String(),
+      latitude: location.latitude,
+      longitude: location.longitude,
       favorite: _favorite,
       rating: _rating == 0 ? null : _rating,
     );
@@ -90,7 +100,7 @@ class _EditSunsetScreenState extends State<EditSunsetScreen> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'La foto, la fecha y la ubicación GPS se conservarán.',
+                  'Puedes corregir la fecha y la ubicación. La fotografía se conservará.',
                   style: TextStyle(color: Colors.white60),
                 ),
                 const SizedBox(height: 25),
@@ -123,6 +133,13 @@ class _EditSunsetScreenState extends State<EditSunsetScreen> {
                     labelText: 'Mi recuerdo',
                     alignLabelWithHint: true,
                   ),
+                ),
+                const SizedBox(height: 28),
+                LocationDateFields(
+                  key: _locationKey,
+                  initialDate: DateTime.tryParse(widget.sunset.date) ?? DateTime.now(),
+                  initialLatitude: widget.sunset.latitude,
+                  initialLongitude: widget.sunset.longitude,
                 ),
                 const SizedBox(height: 28),
                 const Text(
