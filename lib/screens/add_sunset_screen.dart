@@ -1,11 +1,11 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 import '../models/sunset.dart';
 import '../services/database_service.dart';
 import '../services/api_service.dart';
+import '../services/image_service.dart';
 import '../widgets/location_date_fields.dart';
 
 class AddSunsetScreen extends StatefulWidget {
@@ -21,10 +21,10 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
   final _placeController = TextEditingController();
   final _descriptionController = TextEditingController();
 
-  final ImagePicker _picker = ImagePicker();
+  final ImageService _imageService = DeviceImageService();
   final stt.SpeechToText _speech = stt.SpeechToText();
 
-  XFile? _image;
+  String? _imagePath;
   bool _listening = false;
   bool _saving = false;
   int _rating = 0;
@@ -67,21 +67,17 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
     );
   }
 
-  Future<void> _selectImage(ImageSource source) async {
+  Future<void> _selectImage(ImageOrigin origin) async {
     try {
-      final image = await _picker.pickImage(
-        source: source,
-        imageQuality: 85,
-        maxWidth: 1600,
-      );
+      final path = await _imageService.selectImage(origin);
 
-      if (image != null && mounted) {
+      if (path != null && mounted) {
         setState(() {
-          _image = image;
+          _imagePath = path;
         });
       }
     } catch (e) {
-      await _showPermissionDialog(
+      _showMessage(
         'No se pudo acceder a la fotografía. Revisa los permisos de cámara o fotos en Ajustes del iPhone.',
       );
     }
@@ -168,7 +164,7 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
 
     if (!_formKey.currentState!.validate()) return;
 
-    if (_image == null) {
+    if (_imagePath == null) {
       _showMessage('Selecciona una fotografía.');
       return;
     }
@@ -185,7 +181,7 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
       title: _titleController.text.trim(),
       place: _placeController.text.trim(),
       description: _descriptionController.text.trim(),
-      imagePath: _image!.path,
+      imagePath: _imagePath!,
       date: _locationKey.currentState!.selectedDate.toIso8601String(),
       latitude: location.latitude,
       longitude: location.longitude,
@@ -289,7 +285,7 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
                     borderRadius: BorderRadius.circular(20),
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child: _image == null
+                  child: _imagePath == null
                       ? const Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -303,7 +299,7 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
                     ],
                   )
                       : Image.file(
-                    File(_image!.path),
+                    File(_imagePath!),
                     fit: BoxFit.cover,
                     width: double.infinity,
                   ),
@@ -315,7 +311,7 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
                   children: [
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () => _selectImage(ImageSource.camera),
+                        onPressed: () => _selectImage(ImageOrigin.camera),
                         icon: const Icon(Icons.camera_alt_outlined),
                         label: const Text('Cámara'),
                       ),
@@ -323,7 +319,7 @@ class _AddSunsetScreenState extends State<AddSunsetScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: OutlinedButton.icon(
-                        onPressed: () => _selectImage(ImageSource.gallery),
+                        onPressed: () => _selectImage(ImageOrigin.gallery),
                         icon: const Icon(Icons.photo_library_outlined),
                         label: const Text('Galería'),
                       ),

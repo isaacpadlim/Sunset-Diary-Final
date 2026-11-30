@@ -199,25 +199,6 @@ class _DetailScreenState extends State<DetailScreen> {
                   borderRadius: BorderRadius.circular(20),
                   child: Hero(
                     tag: 'sunset_${_sunset.id}',
-                    flightShuttleBuilder:
-                        (
-                        flightContext,
-                        animation,
-                        flightDirection,
-                        fromHeroContext,
-                        toHeroContext,
-                        ) {
-                      return Container(
-                        color: const Color(0xFF222C3C),
-                        child: Center(
-                          child: Icon(
-                            Icons.landscape_outlined,
-                            color: Colors.white54,
-                            size: 55,
-                          ),
-                        ),
-                      );
-                    },
                     child: Image.file(
                       File(_imagePath),
                       key: ValueKey(_imagePath),
