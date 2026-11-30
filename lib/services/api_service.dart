@@ -4,7 +4,7 @@ import 'package:http/http.dart' as http;
 class ApiService {
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://localhost:3000',
+    defaultValue: 'https://lightapps-sunseydiary-api.e8y8er.easypanel.host',
   );
 
   final http.Client _client = http.Client();
